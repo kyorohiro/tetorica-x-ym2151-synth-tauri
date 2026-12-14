@@ -1,5 +1,5 @@
 {
-  "archive": "tetorica_x_fm2151_synth_0.1.3_itch.zip",
+  "archive": "tetorica_x_fm2151_synth_0.1.4_itch.zip",
   "files": {
     "LICENSE": "2d2e9213c170a9866c616fa85b6da993a6724e10befc61f468ed9bfb84c4691c",
     "generated/ay8910_wasm.js": "f0e92cac093e3487eec2090fae73182967109620f23921d2d09b36f9a2e8e29b",
@@ -110,7 +110,7 @@
     "synth-x-fm2151/song-player.js": "ca109c8dd28590aff0550e1a5682cb82f24cbab16dd72f493e52f019dbc6955a",
     "synth-x-fm2151/song-worklet.js": "d58c8fad383f3b6c0b8db1dac26f99c92791eafba71038aad7d446d74f47f702",
     "synth-x-fm2151/synth.css": "177ca511dced24df01d5d5c444e744873379831394df4a1104d9d8ecabc311d7",
-    "synth-x-fm2151/synth.js": "77f6228cf3d2ab3a469374bf3f1b8c7ec3901e99dbf2b52b3bd205ef67d52e54",
+    "synth-x-fm2151/synth.js": "b2a11c712c93c6f803f516e6b9797427ad54e7ddcddc72cc8b5b50b52c72e031",
     "synth-x-fm2151/voice-file.js": "0ef03f82fa709a15047326c1869058b83a9d7395716a4e34540d3a5866157749",
     "synth-x-fm2151/x1-psg.js": "9be1b018565b111daefe974e109fc938585537880577fad882798611fcef4f12",
     "synth/sample_rom_creator.css": "48c8fc3cb73ee00ea034d8a8aac28b6828c50f71200f5776007fa1f74759e478",
@@ -142,6 +142,6 @@
     "vgm_analyzer/stored_zip.js": "da8f0c8d533f23a180c0d287f04287262394be97145048c26bff21644b0038fc",
     "vgm_analyzer/zip_reader.js": "989982ced7d906a5319c7f81d2633415151c0fc33e737d67a936efabb83a8d64"
   },
-  "sha256": "4476a651f878994c74b3b406c2345ba655672e26ba2772710496dae747b1222e",
-  "version": "sha256-4476a651f878"
+  "sha256": "5acb8d62b6536506d085910ef7f6851967d55efafe50a6ad01e3a15e7190b8f4",
+  "version": "sha256-5acb8d62b653"
 }
