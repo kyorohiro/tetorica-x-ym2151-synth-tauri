@@ -1,0 +1,203 @@
+@import url('../synth-cps1/synth.css');
+
+:root {
+  color-scheme: dark;
+  --shell: #222627;
+  --panel: #2a2f30;
+  --line: #515858;
+  --ink: #e4e9e6;
+  --muted: #b5c0ba;
+  --keycap: #373d3f;
+  --green: #ade2bd;
+  --deep-green: #355347;
+  --blue: #24292a;
+}
+body { background: #131617; }
+main { padding: clamp(.45rem, 1.4vw, 1rem); border-inline: 1px solid #373d3e; }
+header {
+  gap: .7rem; padding: .48rem .8rem; color: var(--ink);
+  border: 1px solid #555a59; border-radius: .25rem;
+  background: linear-gradient(100deg, #333839, #242829 65%, #1c2021);
+  box-shadow: inset 0 1px #686c68, inset 0 -3px #191c1d;
+}
+header::after { display: none; }
+header img { width: 3rem; border-radius: .15rem; }
+.nameplate a { color: #d0be90; font-size: .78rem; letter-spacing: .07em; text-decoration: none; }
+.nameplate a:hover { text-decoration: underline; }
+.nameplate h1 { font-size: clamp(1.15rem, 2.8vw, 1.85rem); color: #eadfc1; }
+#synthMenu summary { border-color: var(--line); border-radius: .18rem; }
+main > section, #files, #workbench > section, .voice-tool { border-radius: .22rem; }
+.output { background: #1c2222; box-shadow: inset 0 1px #414846; }
+.output canvas { border: 1px solid #43524a; }
+button, select, input:not([type=range]), textarea {
+  background: var(--keycap); color: var(--ink); border-color: #606869; border-radius: .2rem;
+}
+button:hover, .mode-switch button:hover { background: #474f50; }
+button:disabled { background: #303435; color: #959e99; }
+button:is([aria-pressed=true],.active,[data-sounding=true],:active),
+.mode-switch button[aria-pressed=true], .key[aria-pressed=true] {
+  background: var(--deep-green); color: #e1ffe9;
+}
+:focus-visible { outline-color: var(--green); }
+input[type=range], input[type=checkbox] { accent-color: var(--green); }
+.mode-switch, .mode-switch button:last-child { border-color: var(--line); }
+.mode-switch { background: #25292b; }
+.mode-switch button { color: var(--ink); }
+nav, [data-mode=code] #sourceTabs { background: var(--shell); }
+#sourceTabs button, #performanceTabs button, .voice-tabs button {
+  background: #343a3b; border-radius: .17rem .17rem 0 0;
+}
+#workbench [role=tab][aria-selected=true], .voice-tabs button[aria-pressed=true] {
+  background: #34463e; box-shadow: inset 0 -2px var(--green);
+}
+#fm .chip-channel-list [data-sounding=true] { box-shadow: inset 0 -3px #a6edae; }
+.chip-field-label, .subtext, #status { color: var(--muted); }
+.param-control { border-color: #545c59; background: #212625; }
+.param-control button { color: #d9e6dc; }
+.param-control button:hover { background: #404c45; }
+#workbench #keyboardPanel { color: var(--ink); border: 1px solid var(--line); background: #24292a; }
+.key { background: #454b4c; box-shadow: inset 0 1px #646a69, inset 0 -2px #252a2a; }
+#power::before {
+  content: ''; display: inline-block; width: .45rem; height: .45rem; margin-right: .35rem;
+  border-radius: 50%; background: #69756d;
+}
+#power:disabled::before { background: #a6edae; box-shadow: 0 0 4px #93da9b; }
+#keyChannels[hidden] { display: none; }
+#pcm label, #mixer label { display: inline-flex; align-items: center; gap: .45rem; margin: .4rem; }
+@media (max-width: 480px) {
+  header { gap: .35rem; padding: .4rem; }
+  header img { width: 2.1rem; }
+  .workspace-actions { margin-left: auto; }
+}
+@media (min-width: 720px) {
+  header { padding-left: 2.45rem; }
+  /* The two vertical drive openings occupy the left half of the original case. */
+  header::before {
+    content: ''; position: absolute; left: .7rem; top: .55rem; bottom: .55rem; width: 1.12rem;
+    pointer-events: none; border-right: 3px solid #151819;
+    background: linear-gradient(90deg, #121516 0 2px, #525859 2px 3px, transparent 3px 8px,
+      #121516 8px 10px, #525859 10px 11px, transparent 11px);
+  }
+}
+
+#pcmSongWave:not([hidden]) { display:block; width:100%; height:4.5rem; margin:.3rem 0; background:#1c2222 }
+
+.fm-file-bar { display:flex; align-items:center; justify-content:space-between }
+#saveCh { margin-inline-start:auto }
+#opmFiles, #sampleFiles { display:grid; gap:.15rem }
+#opmFiles button, #sampleFiles button { text-align:start }
+
+.fm-file-bar { justify-content:flex-end; gap:.5rem }
+#fmSongState { margin-inline-end:auto }
+#saveCh { margin-inline-start:0 }
+#fmOverview { container-type:inline-size }
+#fmOverview .overview-grid { display:grid; gap:.3rem; margin-block:.35rem }
+@container (min-width: 54rem) {
+  #fmOverview .overview-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+#fmOverview .overview-card { position:relative; min-width:0; padding:.3rem; border:1px solid var(--line); background:#202627 }
+#fmOverview .overview-card:has([aria-pressed=true]) { border-color:var(--green) }
+#fmOverview .overview-heading { display:flex; flex-wrap:wrap; align-items:center; gap:.15rem .5rem; font-size:.75rem }
+#fmOverview .overview-heading button { padding:.1rem .35rem }
+#fmOverview .overview-heading button::after { content:''; position:absolute; inset:0; cursor:pointer }
+#fmOverview .overview-routing { color:var(--muted); font:.72rem monospace; margin:.15rem 0 }
+#fmOverview .overview-detail { display:grid; grid-template-columns:minmax(0,1fr) minmax(17rem,3fr); align-items:center }
+#fmOverview canvas { width:100%; background:#171c1c }
+#fmOverview table { text-align:center; font:.68rem/1.3 monospace }
+#fmOverview :is(th,td) { padding:0 }
+#fmOverview .operator-key-on { font-weight:bold; text-decoration:underline }
+@container (max-width: 23rem) {
+  #fmOverview .overview-detail { grid-template-columns:minmax(0,1fr) }
+  #fmOverview canvas { width:6rem }
+}
+
+#songMixer { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.25rem .6rem }
+#songMixer > div { display:flex; align-items:center; gap:.2rem; padding:.2rem }
+#songMixer strong { margin-inline-end:auto; font-size:.84rem }
+#songMixer button { padding:.18rem .4rem; font-size:.8rem }
+#songMixer .song-muted strong { color:var(--muted); font-weight:normal }
+
+#files .files-heading h2 { margin:0 0 .35rem }
+#fileTree details > div { margin-left:.55rem; padding-left:.35rem; border-left:1px solid var(--line) }
+#fileTree .file-entry:hover { background:var(--keycap) }
+#fileTree .file-entry[aria-current=true] { background:var(--deep-green) }
+#mixer { display:block }
+#workbench :is(#mixer,#setting) fieldset + fieldset { margin-top:.7rem }
+#workbench :is(#mixer,#setting) legend { font-size:.86rem; font-weight:700 }
+#mixer .chip-levels label { display:grid; grid-template-columns:5rem minmax(4rem,16rem) 4ch; gap:.5rem; margin:.25rem 0; font-size:.86rem }
+#mixer .chip-levels input { width:100%; margin:0 }
+#songMixer { grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)) }
+#setting label { display:flex; align-items:center; gap:.4rem; margin:.35rem 0; font-size:.86rem }
+
+#sourceTabs button:is([data-tab=fm],[data-tab=pcm])::before {
+  content: ''; display: inline-block; width: .5em; height: .5em;
+  margin-right: .4em; border-radius: 50%; background: #47514e;
+}
+#sourceTabs button[data-chip-active]::before {
+  background: #adf1bb; box-shadow: 0 0 .35em #81dc98;
+}
+
+/* Reserve routing space so live algorithm changes cannot move the audition tools. */
+#opm-page-0 { container-type: inline-size; }
+#opm-page-0 .chip-opm-routing {
+  display: block;
+  margin: .15rem 0;
+  min-block-size: 2lh;
+}
+@container (min-width: 40rem) {
+  #opm-page-0 .chip-opm-routing { min-block-size: 1lh; }
+}
+@container (max-width: 18rem) {
+  #opm-page-0 .chip-opm-routing { min-block-size: 3lh; }
+}
+
+#fileTree { max-height: 65vh; overflow-y: auto; }
+#fileTree summary { padding: .28rem .15rem; font-size: .78rem; }
+#projectRoot > summary { border-bottom: 1px solid var(--line); margin-bottom: .25rem; }
+#projectRoot > :is(details,.file-entry) { margin-inline-start: .45rem; }
+#projectRoot > .file-entry { width: calc(100% - .45rem); }
+#fileTree .file-entry { display: block; padding: .32rem .38rem; font-size: .75rem; }
+#fileTree summary:hover { background: var(--keycap); }
+#fileActions { position: fixed; inset: auto; margin: 0; min-width: 10rem; padding: .3rem;
+  color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: .25rem; }
+#fileActions button:not([hidden]) { display: block; width: 100%; text-align: start; font-size: .8rem; }
+#fileTree [data-context] { outline: 1px solid var(--green); outline-offset: -1px; }
+
+.files-heading,.file-save { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem; margin-bottom:.35rem }
+#files .files-heading h2 { margin:0 auto 0 0 }
+.files-heading button,.file-save button,.file-save label { font-size:.75rem }
+#projectEntries details { margin-inline-start:.5rem }
+#fileTree [data-dirty]::after { content:' *' }
+
+#pcmParameters, #pcmRange:not([hidden]) {display:flex; flex-wrap:wrap; align-items:center; gap:.35rem .8rem; margin:.4rem 0}
+#pcmParameters label, #pcmRange label {white-space:nowrap}
+#pcmParameters input, #pcmRange input {width:6.5rem}
+
+.performance-choice {display:inline-grid; gap:.15rem; margin:.2rem .4rem .2rem 0; font-size:.8rem}
+.performance-choice [role=group] {display:flex; flex-wrap:wrap}
+.performance-choice button {border-radius:0; margin:0; font-size:.8rem; padding:.2rem .45rem}
+.performance-choice button[aria-pressed=true] {background:var(--deep-green); color:white}
+#pcm .param-control {
+  width:fit-content; max-width:100%; min-width:8rem;
+  grid-template-columns:1.75rem minmax(7ch,auto) 1.75rem;
+}
+#pcm .param-label {
+  grid-column:1 / -1; padding:.1rem .3rem; font-size:.8rem; text-align:center;
+}
+#pcm .param-control input[hidden], #pcm .performance-choice select[hidden] {display:none}
+:is([data-voice-section], .opm-envelope-editor) {margin:.25rem 0}
+:is([data-voice-section], .opm-envelope-editor) > summary {
+  width:fit-content; padding:.12rem .45rem;
+  border-inline-start:2px solid #668b76; border-radius:.15rem;
+  background:#263730; color:var(--green);
+  font-size:.8rem; font-weight:600; cursor:pointer;
+}
+:is([data-voice-section], .opm-envelope-editor) > summary:hover,
+:is([data-voice-section], .opm-envelope-editor)[open] > summary {background:var(--deep-green)}
+:is([data-voice-section], .opm-envelope-editor) > summary button.voice-help-button {
+  width:1.1rem; height:1.1rem; font-size:.7rem;
+}
+.voice-page button.voice-help-button {
+  width:1.35rem;height:1.35rem;padding:0;margin-inline-start:.4rem;
+  border-radius:50%;line-height:1;vertical-align:middle;
+}
