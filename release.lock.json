@@ -1,12 +1,12 @@
 {
-  "archive": "tetorica_x_fm2151_synth_opm-mixer-unity_itch.zip",
+  "archive": "tetorica_x_fm2151_synth_0.1.1_itch.zip",
   "files": {
     "LICENSE": "2d2e9213c170a9866c616fa85b6da993a6724e10befc61f468ed9bfb84c4691c",
     "generated/okim6258_wasm.js": "298f2d595de21e57f35d5c7f2897a35a586d0c728e4a9d7e3979147898f34e1b",
     "generated/okim6258_wasm.wasm": "85362bc631b48f75ba7b30376d1b45dce58f26adca388084a3e4e4b49535897d",
     "generated/ym2151_wasm.js": "af5a868e22086724acc0ccf14b19fe37485e8117f2364ded1103d76667189304",
     "generated/ym2151_wasm.wasm": "89100b559991db20e430efb9c4ae8e3dcc6bf9356705ba58ccc6f7e222ae7d3d",
-    "index.html": "0c4a2b156d0d8a1eee7bbd1d476c62be19a4ac1581556181563a9a550bdfe77a",
+    "index.html": "d46e193dbe15e3faec9bfd468ed8d630bb36a9e467f44c32fdc7faf3efc42bf0",
     "js/adpcm_b_sample.js": "d7dbf65ad9d5487af022dc0ca63a81fd8a139ecc5f36275a6f1f75ec1d2ec620",
     "js/megasynth-fm-presets.js": "daf3c42d3d6b1777d5729073eed9edf4d96a78d55e22fedfad394137d41bb06c",
     "js/native_fx.js": "42cf0829acbc3cf779a5fc2005a6c1ac1ecfee92075f468da968c59b0fe4e27f",
@@ -65,11 +65,11 @@
     "playground/vendor/es-module-lexer-LICENSE": "8a4b6c44eebfb026d23719a348145a661a555568dbfdc11618ff2d0dd9306b00",
     "playground/vendor/fflate-LICENSE": "0a1df3a083d0c010560aa342e87959c8c1070e6fd54545741f083f22d0c8b551",
     "synth-cps1/opm.js": "0c252fbce29e9497624623bec2df8b530eb5b813e91cf5ceaaa789d87bb299f6",
-    "synth-cps1/synth.css": "f9d4b15b3e5552cca129330bbb96131c747fc8ff5e0f51fdde89f7015ffbc758",
+    "synth-cps1/synth.css": "b272b3daee0c5ed51e99403e243cbc7211966e3a93902042174653ecad76318e",
     "synth-cps1/voice-tabs.js": "e51ab68ec4a2871af7c35a9355a8b4acd4119705cfe3f2fa37e932d2ec045c1c",
     "synth-x-fm2151/cassette.js": "a206674eef61bb36295517a861acd9ef7dfdd738abac7658579f37e902b54859",
     "synth-x-fm2151/code-worker.js": "14c264dfdb621aee72e92ce9df3aa412c20739d8251ec7b1411e26612febb32a",
-    "synth-x-fm2151/index.html": "50cd332288027cf28d61ff2f2910320af585a1fba33666520f6c4ae91c507d28",
+    "synth-x-fm2151/index.html": "44bef9823130263a6828e0ca73957dbc508f49ca86443114a5537488ccbe45f2",
     "synth-x-fm2151/lzx.js": "90e2df29fe525f363792b2cacd19355e00e1cae072cded2630d659d8a67a9360",
     "synth-x-fm2151/mdx-encoder.js": "c4befbd077f3476f21a2a8d5b1e473e0b0375be00f5be57dfad47e8472e8892e",
     "synth-x-fm2151/mdx-playback.js": "cd44ba17ad43259e89fd09a136ac84ac6030c4fcb11ea11a5b886ab636a207c2",
@@ -82,7 +82,7 @@
     "synth-x-fm2151/song-player.js": "af0114df8d807f2c3cbe68255967ab0c947809075605b2957edccb4c9b84df2e",
     "synth-x-fm2151/song-worklet.js": "fe8cb031cdeb4cbbadbe6000b8eb3b16e35d349a0e549b2c3df59a03a5bc7b6e",
     "synth-x-fm2151/synth.css": "57ab9da6855c0338cc098591aa7f3174a0a551e31c5df4dd02a3da98967c0d20",
-    "synth-x-fm2151/synth.js": "26cd7854dd7cf9c5424c83861ca009e8321cedb8125a90b000573b381f8122b9",
+    "synth-x-fm2151/synth.js": "1a0d62252f07d317ecfa6c0620b66fd1a839a7e3b474781b960a6f1d60aba014",
     "synth-x-fm2151/voice-file.js": "0ef03f82fa709a15047326c1869058b83a9d7395716a4e34540d3a5866157749",
     "synth/sample_rom_creator.css": "48c8fc3cb73ee00ea034d8a8aac28b6828c50f71200f5776007fa1f74759e478",
     "synth/synth_channel_overview.js": "9757610ce7b753f273eeaa0711da9b37fff03a15ce85fa29774daec9884618c1",
@@ -107,6 +107,6 @@
     "vgm_analyzer/stored_zip.js": "da8f0c8d533f23a180c0d287f04287262394be97145048c26bff21644b0038fc",
     "vgm_analyzer/zip_reader.js": "989982ced7d906a5319c7f81d2633415151c0fc33e737d67a936efabb83a8d64"
   },
-  "sha256": "9ba3a8a11496380e0ca7aadcc241dccb3d61ec101771e8e87f1f4f0e4d8fdef4",
-  "version": "sha256-9ba3a8a11496"
+  "sha256": "9195c6dc1d9d39986c80f71cb5597140c80cbf7777257a63c804944ff381a74b",
+  "version": "sha256-9195c6dc1d9d"
 }
