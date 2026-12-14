@@ -1,5 +1,6 @@
 import {createAy8910Audio} from '../js/playground_ay8910_audio.js';
 import {createAy8910Client} from '../js/playground_ay8910.js';
+import {isPsgPreset,readPsgPreset} from './psg-preset.js';
 import {setupX1Psg} from './x1-psg.js';
 import {extractOpmPatches} from '../vgm_analyzer/opm_export.js';
 import {maybeDecodeVgmFile} from '../js/vgm_file.js';
@@ -13,6 +14,7 @@ import {setupSongPlayer} from './song-player.js';
 import {setupSynthMenu} from '../synth/synth_menu.js';
 import {arrangeVoiceSections} from '../synth-cps1/voice-tabs.js';
 import {createYm2151Audio} from '../js/playground_ym2151_audio.js';
+import {createTimedOpmClient} from '../js/ym2151_timed.js';
 import {createYm2151RegisterClient} from '../js/playground_ym2151.js';
 import {Ym2151VoiceInspector} from '../js/playground_ym2151_inspector.js';
 import {createChannelOverview} from '../synth/synth_channel_overview.js';
@@ -23,7 +25,7 @@ import {createFretboardLayout,createFretboardState,buildKeyboard,renderFretboard
   setInstrument,setFretPosition,setStringWindowIndex,shiftFretPosition,shiftStringWindowIndex} from '../synth/synth_keyboard.js';
 import {createSynthOutputVisualizer} from '../synth/synth_output_visualizer.js';
 import {createOki6258Audio} from '../js/playground_okim6258_audio.js';
-import {createOki6258Client} from '../js/playground_okim6258.js';
+import {createTimedSampleClient} from '../js/okim6258_timed.js';
 import {encodeOki6258,summarizeOki6258} from '../js/okim6258synth.js';
 import {CHIP_CLOCKS} from '../js/playground_chip_clock.js';
 import {selectPlaygroundDeclarations} from '../playground/playground_declarations.js';
@@ -31,6 +33,7 @@ import {setupSynthMonacoEditor} from '../synth/synth_monaco_editor.js';
 
 const $ = id => document.getElementById(id);
 const clock = CHIP_CLOCKS.x68000;
+const sampleWorklet={processorName:'tetorica-timed-msm6258',workletUrl:new URL('../js/okim6258_timed_worklet.js',import.meta.url)};
 const status = message => { $('status').textContent = message; };
 const fail = error => status(error.message ?? String(error));
 const scope = createSynthOutputVisualizer({trace:'#a5df69',waveformMinRange:.04});
@@ -131,13 +134,15 @@ async function startAudio() {
       const gains = levelIds.map(() => {
         const gain = context.createGain(); gain.connect(master); return gain;
       });
-      const fm = await createYm2151Audio(context,gains[0]);
-      const endpoint = await createOki6258Audio(context,gains[1],{flags:localSample.flags});
+      const fm = await createYm2151Audio(context,gains[0],{
+        workletUrl:new URL('../js/ym2151_timed_worklet.js',import.meta.url),processorName:'tetorica-timed-opm',
+      });
+      const endpoint = await createOki6258Audio(context,gains[1],{...sampleWorklet,flags:localSample.flags});
       const psgEndpoint=await createAy8910Audio(context,gains[2],{clock:x1Clock,type:16});
-      const psg=createAy8910Client(psgEndpoint.port,{clock:x1Clock});
+      const psg=createAy8910Client(psgEndpoint.port,psgEndpoint);
       psg.initialize();
       psg.allNotesOff();
-      const adpcm = createOki6258Client(endpoint.port);
+      const adpcm = createTimedSampleClient(endpoint.port);
       await adpcm.loadMemory(selectedBytes(localSample));
       adpcm.setPan(!(localSample.pan&2),!(localSample.pan&1));
 
@@ -157,7 +162,7 @@ async function startAudio() {
         gain.connect(meter);
         return meter;
       });
-      audio = {context, master, gains, fm, adpcm, endpoint, psg, meters};
+      audio = {context, master, gains, fm, timedOpm:createTimedOpmClient(fm.port,{clock}), adpcm, endpoint, psg, meters};
       x1.initialize();
       await applyPlaybackRate(adpcm);
       $('power').disabled = true; $('power').textContent = 'Audio on'; status('Audio ready');
@@ -264,6 +269,7 @@ function renderWorkspace() {
     $(id).setAttribute('role','tabpanel');
     tab.setAttribute('aria-controls',id);
   }
+  x1.renderOverview();
   pcmKeyboard=!$('pcm').hidden || (!synth && lastCodeChip==='pcm');
   psgKeyboard=!$('psg').hidden || (!synth && lastCodeChip==='psg');
   $('keyChannels').hidden=pcmKeyboard || psgKeyboard;
@@ -612,16 +618,16 @@ let decoderVersion=0;
 async function installDecoder(s,current) {
   const version=++decoderVersion;
   const synth=audio;
-  const endpoint=await createOki6258Audio(synth.context,synth.gains[1],{clock:s.clock,flags:s.flags});
+  const endpoint=await createOki6258Audio(synth.context,synth.gains[1],{...sampleWorklet,clock:s.clock,flags:s.flags});
   let adopted=false;
   try {
-    const adpcm=createOki6258Client(endpoint.port,{clock:s.clock});
+    const adpcm=createTimedSampleClient(endpoint.port,{clock:s.clock});
     await adpcm.loadMemory(selectedBytes(s));
     if (version!==decoderVersion || !current()) return false;
     await adpcm.setClock(s.clock);
     if (version!==decoderVersion || !current()) return false;
     adpcm.setDivider(s.divisor);adpcm.setPan(!(s.pan&2),!(s.pan&1));
-    synth.endpoint.dispose();Object.assign(synth,{adpcm,endpoint});adopted=true;
+    synth.adpcm.dispose();synth.endpoint.dispose();Object.assign(synth,{adpcm,endpoint});adopted=true;
     return true;
   } finally {if (!adopted) endpoint.dispose();}
 }
@@ -814,7 +820,7 @@ function channelFile(ch) {
 }
 const initialVoices=new Map();
 function editFile(ch) {
-  return !$('protectFm').checked && currentFile.startsWith('/presets/')?currentFile:channelFile(ch);
+  return !$('protectFm').checked && currentFile.startsWith('/presets/') && !isPsgPreset(currentFile)?currentFile:channelFile(ch);
 }
 function stageVoiceEdit(ch) {
   if (loadingVoice) return;
@@ -903,8 +909,15 @@ editor = setupSynthMonacoEditor({
   textarea:$('editor'), editorHost:$('codeEditorHost'), editorNote:$('editorNote'), chip:'x68000',
   transformDeclarations:source=>selectPlaygroundDeclarations(source,'x68000')+
     "\ntype TetoricaSelectedChip = 'x68000';"+
-    '\ninterface PlaygroundYm2151 {loadVoice(channel:number,path:string):Promise<void>}'+
-    '\ninterface PlaygroundOki6258 {loadSample(path:string):Promise<void>}',
+    '\ninterface PlaygroundYm2151 extends X1OpmTiming {loadVoice(channel:number,path:string):Promise<void>}'+
+    '\ninterface X1Psg extends Pick<PlaygroundAy8910,"build"|"compile"|"schedule"|"clearSchedule"|"captureState"> {loadPreset(channel:0|1|2,path:string):Promise<void>; noteOn(channel:0|1|2,note:number|string):void; keyOff(channel:0|1|2):void}'+
+    '\ndeclare const psg:X1Psg; declare function useSoundChip(name:"ay8910"):Promise<X1Psg>;'+
+    '\ninterface XSampleRecorder {atSample(frame:number):XSampleRecorder;atSeconds(seconds:number):XSampleRecorder;play():XSampleRecorder;stop():XSampleRecorder}\ninterface XSamplePlan {readonly chip:"okim6258";readonly version:1;readonly referenceSampleRate:number;readonly operations:readonly unknown[]}\ninterface PlaygroundOki6258 {build(callback:(r:XSampleRecorder)=>void,options?:{referenceSampleRate?:number}):XSamplePlan;compile(plan:XSamplePlan):Promise<{method:"play"|"stop";offsetSeconds:number}[]>;captureState():Promise<{playing:boolean;bytePosition:number;frame:number;clock:number;sampleRate:number;instanceId:string}>;schedule(plan:XSamplePlan,options:PlaygroundAy8910ScheduleOptions):Promise<PlaygroundAy8910ScheduleReceipt>;clearSchedule(name:string):Promise<boolean>;loadSample(path:string):Promise<void>}'+
+    '\ntype X1OpmMethods="setAlgo"|"setOperator"|"setPan"|"setNote"|"setFrequency"|"setPitch"|"keyOn"|"keyOff"|"setNoise"|"writeRegister";'+
+    '\ntype X1OpmRecorder={ [K in X1OpmMethods]:(...args:Parameters<PlaygroundYm2151[K]>)=>X1OpmRecorder } & {atSample(frame:number):X1OpmRecorder;atSeconds(seconds:number):X1OpmRecorder;noteOn(ch:number,note:number|string,mask?:number):X1OpmRecorder};'+
+    '\ninterface X1OpmPlan {readonly chip:"ym2151";readonly version:1;readonly referenceSampleRate:number;readonly operations:readonly unknown[]}'+
+    '\ninterface X1OpmSnapshot {readonly format:"tetorica-ym2151-state";readonly registers:readonly number[];readonly clock:number;readonly frame:number;readonly sampleRate:number;readonly instanceId:string}'+
+    '\ninterface X1OpmTiming {build(callback:(r:X1OpmRecorder)=>void,options?:{referenceSampleRate?:number}):X1OpmPlan; compile(plan:X1OpmPlan,options?:{initialState?:"reset"|"current"|X1OpmSnapshot}):Promise<PlaygroundAy8910CompiledWrite[]>;captureState():Promise<X1OpmSnapshot>;schedule(plan:X1OpmPlan,options:PlaygroundAy8910ScheduleOptions):Promise<PlaygroundAy8910ScheduleReceipt>;clearSchedule(name:string):Promise<boolean>}',
   getPath:()=>scriptPath, listFiles:()=>['/index.js',...Object.keys(extras).filter(p=>p.endsWith('.js'))].map(path=>({path,type:'text',data:projectText(path)})),
   openFile:openScriptPath, onEdit:saveCode, visible:()=>!$('code').hidden,
   run:apply=>$(apply?'applyCode':'run').click(),
@@ -952,6 +965,23 @@ $('voicePreset').onchange=event=>{
     }
   } catch(error){fail(error);}
 };
+$('psgPreset').onchange=event=>{
+  const select=event.currentTarget, path=select.value;
+  select.value='';select.blur();
+  if(path) $('opmFiles').querySelector('[data-path="'+CSS.escape(path)+'"]').click();
+};
+$('savePsgPreset').onclick=()=>{
+  const snapshot=x1.preset();
+  const input=window.prompt('PSG preset name','X1 PSG')?.trim();
+  if (!input) return;
+  try {
+    const stem=input.replace(/\.psg\.json$/i,'');
+    if (!stem || /[\\/]/.test(stem)) throw Error('Enter a preset name without a folder.');
+    const [name]=storeVoiceFiles([{stem,ext:'.psg.json',text:JSON.stringify(snapshot,null,2)}]);
+    selectFile('/presets/'+name);
+    status('Saved /presets/'+name);
+  } catch(error){fail(error);}
+};
 function showPresets(presets,selected) {
   const list = $('opmFiles');
   list.replaceChildren();
@@ -961,9 +991,16 @@ function showPresets(presets,selected) {
     button.className='file-entry';
     button.dataset.path='/presets/'+name;
     button.textContent = name;
-    button.title = 'Load on the selected FM channel';
+    button.title = isPsgPreset(name)?'Load on the selected PSG channel':'Load on the selected FM channel';
     button.onclick = () => {
       try {
+        if(isPsgPreset(name)){
+          x1.loadPreset(readPsgPreset(projectText(button.dataset.path)));
+          selectFile(button.dataset.path);
+          document.querySelector('[data-tab=psg]').click();
+          status('Loaded '+button.dataset.path);
+          return;
+        }
         const ch=panel.getSelectedChannel();
         applyFmPreset(name,projectText(button.dataset.path));
         $('voiceChoice').value=name;
@@ -975,11 +1012,15 @@ function showPresets(presets,selected) {
     };
     list.append(button);
   }
-  $('projectVoices').replaceChildren(...names.map(name=>new Option(name,'/presets/'+name)));
-  const choice=$('voiceChoice'), previous=selected ?? choice.value;
-  choice.replaceChildren(...names.map(name=>new Option(name,name)));
-  if (Object.hasOwn(presets,previous)) choice.value=previous;
-  $('exportVoice').disabled=!list.childElementCount;
+  const fmNames=names.filter(name=>!isPsgPreset(name)), psgNames=names.filter(isPsgPreset);
+  $('psgPreset').replaceChildren(new Option('Load preset…',''),...psgNames.map(name=>new Option(name,'/presets/'+name)));
+  $('psgPreset').disabled=!psgNames.length;
+  $('psgLoop').disabled=!psgNames.length;
+  $('projectVoices').replaceChildren(...fmNames.map(name=>new Option(name,'/presets/'+name)));
+  const choice=$('voiceChoice'), previous=fmNames.includes(selected)?selected:choice.value;
+  choice.replaceChildren(...fmNames.map(name=>new Option(name,name)));
+  if (fmNames.includes(previous)) choice.value=previous;
+  $('exportVoice').disabled=!fmNames.length;
   selectFile(currentFile);
   syncAssetLoop();
 }
@@ -993,7 +1034,24 @@ $('saveCh').onclick = () => {
     status('Saved /presets/'+name);
   } catch (error) { fail(error); }
 };
+const psgCodeKeys=Array.from({length:3},()=>Symbol('Code PSG note'));
+function psgChannel(value){
+  if (!Number.isInteger(value) || value<0 || value>2) throw Error('PSG channel must be 0, 1 or 2.');
+  return value;
+}
+// Stop can terminate the Worker before its cleanup runs. Retire its reservations
+// on the same AudioWorklet port before a subsequent Run can add new ones.
+const scheduleOwners={psg:new Set(),opm:new Set(),pcm:new Set()};
+function timedChip(name){
+  return {psg:audio?.psg,opm:audio?.timedOpm,pcm:audio?.adpcm}[name];
+}
 function stopCode() {
+  for(const [chip,owners] of Object.entries(scheduleOwners)){
+    const client=timedChip(chip);
+    for(const owner of owners) client._timedOperations.releaseOwner(owner).catch(fail);
+    owners.clear();
+  }
+  psgCodeKeys.forEach(token=>x1.release(token));
   runId++;
   worker?.terminate();
   worker = null;
@@ -1018,19 +1076,56 @@ $('run').onclick = async () => {
           const active=()=>current===runId && epoch===editId;
           try {
             const [first,path]=data.args;
-            if (data.method==='loadVoice') {
+            let value;
+            const match=/^(opm|psg|pcm)(Timed|Read)$/.exec(data.method);
+            const timedClient=match && timedChip(match[1]);
+            const owners=match && scheduleOwners[match[1]];
+            if(data.method==='commitGroup'){
+              const [names,transaction,owner]=data.args;
+              const controllers=names.map(name=>timedChip(name)._timedOperations);
+              const context=audio.context;
+              const startFrame=Math.ceil((context.currentTime+.05)*context.sampleRate);
+              const results=await Promise.allSettled(controllers.map(c=>c.commit(transaction,owner,startFrame)));
+              const failed=results.find(r=>r.status==='rejected');
+              if(failed){
+                await Promise.all(controllers.map(c=>c.cancelOwner(owner)));
+                throw failed.reason;
+              }
+            } else if (match?.[2]==='Read') {
+              if (!['compile','captureState'].includes(first)) throw Error('Unknown timed read operation');
+              value=await timedClient[first](...data.args.slice(1));
+            } else if (match?.[2]==='Timed') {
+              const [, ...args]=data.args;
+              const controller=timedClient._timedOperations;
+              let owner;
+              switch(first){
+                case 'stage': case 'commit': case 'abort': owner=args[1]; break;
+                case 'schedule': case 'clearSchedule': owner=args.at(-1)?.owner; break;
+                case 'cancelOwner': case 'releaseOwner': owner=args[0]; break;
+                default: throw Error('Unknown scheduling operation');
+              }
+              if(typeof owner!=='string') throw Error('Missing schedule owner');
+              if(first==='stage' || first==='schedule' || first==='clearSchedule') owners.add(owner);
+              value=await controller[first](...args);
+              if(first==='releaseOwner' || first==='cancelOwner') owners.delete(owner);
+            } else if (data.method==='loadVoice') {
               const match=typeof path==='string' && /^\/?presets\/([^/]+(?:\.opm|\.fm\.json))$/i.exec(path);
               const presets=readPresets();
               if (!match || !Object.hasOwn(presets,match[1])) throw Error('Voice not found: '+path);
               const [voice]=readVoices(match[1],presets[match[1]]);
               inspector.invoke('setVoice',[first,voice.patch]);
-              keyMasks[first]=voice.mask;
+              keyMasks[first]=voice.mask;value=voice.mask;
+            } else if (data.method==='loadPsgPreset') {
+              const match=typeof path==='string' && /^\/?presets\/([^/\\]+\.psg\.json)$/i.exec(path);
+              const text=match && projectText('/presets/'+match[1]);
+              if (typeof text!=='string') throw Error('PSG preset not found: '+path);
+              x1.loadPreset(readPsgPreset(text),psgChannel(first)+1);
             } else if (data.method==='loadSample') {
               const match=typeof first==='string' && /^\/?samples\/sample-([1-9]\d*)\.adpcm$/.exec(first);
               if (!match) throw Error('Sample not found: '+first);
               await loadCapture(Number(match[1]),active);
             } else throw Error('Unknown file operation');
-            if (current===runId) sender.postMessage({reply:data.request});
+            if (current===runId) sender.postMessage({reply:data.request,value});
           } catch(error) {
             if (current===runId) sender.postMessage({reply:data.request,error:error.message});
           }
@@ -1038,16 +1133,25 @@ $('run').onclick = async () => {
         }
         if (data.error) throw Error(data.error);
         if (data.status) {status(data.status); $('applyCode').disabled=false; return;}
+        if (data.done && Object.values(scheduleOwners).some(owners=>owners.size)) {
+          $('applyCode').disabled=false; status(scheduleOwners.pcm.size?'Sample schedule applied':scheduleOwners.opm.size?'FM schedule applied':'PSG schedule applied'); return;
+        }
         if (data.done) {flushProject();updateSaveButtons();worker.terminate(); worker=null; $('applyCode').disabled=true; status('Finished'); return;}
+        if(data.chip==='ay8910'){
+          const ch=psgChannel(data.args[0]);
+          if(data.method==='noteOn') x1.press(psgCodeKeys[ch],data.args[1],ch+1);
+          else if(data.method==='keyOff') x1.release(psgCodeKeys[ch]);
+          return;
+        }
         (data.chip==='ym2151'?opm:audio.adpcm)[data.method](...data.args);
       } catch (error) {stopCode(); fail(error);}
     };
     worker.onerror = e => {stopCode(); fail(e);};
     $('applyCode').onclick=()=>{
       editId++;
-      worker?.postMessage({source:$('editor').value,path:scriptPath,apply:true});
+      worker?.postMessage({source:$('editor').value,path:scriptPath,keyMasks,apply:true});
     };
-    worker.postMessage({source:$('editor').value,path:scriptPath});
+    worker.postMessage({source:$('editor').value,path:scriptPath,keyMasks});
   } catch (error) {fail(error);}
 };
 
@@ -1070,6 +1174,19 @@ $('assetLoop').onclick=()=>{
   const sample=JSON.stringify('/samples/'+sampleName($('sampleChoice').value));
   replaceScript('await opm.loadVoice(0, '+voice+');\nawait adpcm.loadSample('+sample+');\n\n'+starterCode);
 };
+$('psgLoop').onclick=()=>{
+  const path=isPsgPreset(currentFile)?currentFile:$('psgPreset').options[1]?.value;
+  if(path) replaceScript(`await psg.loadPreset(0, ${JSON.stringify(path)});
+setBpm(120);
+liveLoop("x1-psg", async () => {
+  for (const note of ["C4", "E4", "G4", "E4"]) {
+    psg.noteOn(0, note);
+    await beat(0.4);
+    psg.keyOff(0);
+    await beat(0.1);
+  }
+});`);
+};
 $('newScript').onclick = () => replaceScript(starterCode);
 $('chooseSample').onclick = () => $('file').click();
 $('chooseScript').onclick = () => $('scriptFile').click();
@@ -1085,7 +1202,7 @@ let contextPath='/';
 function openFileActions(event) {
   const row=event.target.closest('.file-entry,summary');
   contextPath=row?.dataset.path ?? (row?.parentElement.id==='presetFolder'?'/presets/':row?.parentElement.id==='sampleFolder'?'/samples/':row?.parentElement.id==='songFolder'?'/vgm/':'/');
-  const preset=/\.(?:opm|fm\.json)$/i.test(contextPath),sample=contextPath.endsWith('.adpcm');
+  const preset=/\.(?:opm|(?:fm|psg)\.json)$/i.test(contextPath),sample=contextPath.endsWith('.adpcm');
   const actions=contextPath.endsWith('/')?[
     ...(['/', '/presets/'].includes(contextPath)?['voice']:[]), ...(['/', '/samples/'].includes(contextPath)?['sample']:[]), ...(['/', '/vgm/'].includes(contextPath)?['song']:[]),
   ]:['open','export',...(preset || sample?['duplicate','delete']:[]),...(preset?['rename']:[])];
@@ -1203,17 +1320,17 @@ fileActions.onclick=async event=>{
     if (projectText(path)===undefined) throw Error('Voice not found: '+path);
     if (action==='export') return download(name,projectText(path),'text/plain');
     if (action==='duplicate') {
-      const ext=voiceExtension(name);
+      const ext=isPsgPreset(name)?'.psg.json':voiceExtension(name);
       const [copy]=storeVoiceFiles([{stem:name.slice(0,-ext.length),ext,text:projectText(path)}]);
       selectFile('/presets/'+copy);
       return;
     }
     let nextName;
     if (action==='rename') {
-      nextName=window.prompt('Rename FM voice',name)?.trim();
+      nextName=window.prompt('Rename preset',name)?.trim();
       if (!nextName || nextName===name) return;
       if (/[\\/]/.test(nextName)) throw Error('Enter a file name without a folder.');
-      const ext=voiceExtension(name);
+      const ext=isPsgPreset(name)?'.psg.json':voiceExtension(name);
       if (!nextName.toLowerCase().endsWith(ext)) nextName+=ext;
       if (nextName===name) return;
       if (Object.hasOwn(presets,nextName)) throw Error('File already exists: '+nextName);
@@ -1278,7 +1395,7 @@ async function storeCassette({source,presets,samples,library=null,projectFiles={
   drafts.clear();initialVoices.clear();scriptPath='/index.js';renderExtras();
 }
 $('newCassette').onclick=async ()=>{
-  if (!window.confirm('Start a new cassette? This replaces index.js and clears all saved FM voices, ADPCM samples and songs.')) return;
+  if (!window.confirm('Start a new cassette? This replaces index.js and clears all saved FM and PSG presets, ADPCM samples and songs.')) return;
   try {
     const empty={source:starterCode,presets:{},samples:[]};
     if (storageMode.value==='never') return await openCassette(empty);
@@ -1297,30 +1414,42 @@ async function openCassette(cassette) {
   changeMode('code');
 }
 $('demoCassette').onclick=async ()=>{
-  if (!window.confirm('Open the bass and kick demo? This replaces index.js, saved FM voices, ADPCM samples and songs.')) return;
+  if (!window.confirm('Open the FM bass, PSG melody and kick demo? This replaces index.js, saved FM voices, ADPCM samples and songs.')) return;
   try {
     const kick=createKickSample();
     const sample={bytes:encodeOki6258(kick,kick.sampleRate).bytes,clock:8000000,divisor:512,
       pan:0,flags:4,range:'Synthesized kick'};
     const source=`await opm.loadVoice(0, "/presets/bass.opm");
 await adpcm.loadSample("/samples/sample-1.adpcm");
-setBpm(112);
-
-// Edit the eight bass notes or kick steps, then press Apply.
+const bpm = 112;
+const stepSeconds = 60 / bpm / 2;
 const bass = ["C2", "C2", "G2", "Eb2", "F2", "Ab2", "G2", "Bb1"];
-const kick = [true, false, false, true, true, false, false, false];
+const melody = ["G4", "Eb4", "F4", "D4"];
+const kicks = [0, 3, 4];
+const repeatSeconds = bass.length * stepSeconds;
 
-liveLoop("bass-and-kick", async () => {
-  for (let step = 0; step < bass.length; step++) {
-    if (kick[step]) adpcm.play();
-    opm.noteOn(0, bass[step]);
-    await beat(0.35);
-    opm.keyOff(0);
-    await beat(0.15);
-  }
-});`;
+// All three parts start on the same audio frame. Edit the melody and press Apply.
+const notes = opm.build(r => {
+  bass.forEach((note, step) => {
+    r.atSeconds(step * stepSeconds).noteOn(0, note);
+    r.atSeconds((step + 0.7) * stepSeconds).keyOff(0);
+  });
+});
+const lead = psg.build(r => {
+  r.setVoice(0, {tone:true, noise:false, volume:9, envelope:false});
+  melody.forEach((note, beat) => {
+    r.atSeconds(beat * 2 * stepSeconds).noteOn(0, note);
+    r.atSeconds((beat * 2 + 1) * stepSeconds).keyOff(0);
+  });
+});
+const hits = adpcm.build(r => {
+  kicks.forEach(step => r.atSeconds(step * stepSeconds).play());
+});
+await opm.schedule(notes, {name:"bass", repeatSeconds});
+await psg.schedule(lead, {name:"melody", repeatSeconds});
+await adpcm.schedule(hits, {name:"kick", repeatSeconds});`;
     await openCassette({source,presets:{'bass.opm':bassPreset},samples:[[1,sample]]});
-    status('Bass and kick demo ready');
+    status('Bass, melody and kick demo ready');
   } catch(error) { fail(error); }
 };
 $('importCassette').onclick=()=>$('cassetteFile').click();
